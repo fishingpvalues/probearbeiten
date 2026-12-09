@@ -1,4 +1,4 @@
-# Legt das lokale Übungscluster an und simuliert zwei GPU-Nodes mit je 1x nvidia.com/gpu.
+# Legt das lokale Übungscluster an und simuliert zwei GPU-Nodes mit je 4x nvidia.com/gpu.
 # Windows (PowerShell 5.1 oder 7, Docker Desktop). Gleiche Schritte wie setup.sh.
 #
 #   .\setup\setup.ps1 -Vorbereiten   # einmal mit Internet: Images ziehen, Modell laden

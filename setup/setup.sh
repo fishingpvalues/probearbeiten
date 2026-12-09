@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Legt das lokale Übungscluster an und simuliert zwei GPU-Nodes mit je 1x nvidia.com/gpu.
+# Legt das lokale Übungscluster an und simuliert zwei GPU-Nodes mit je 4x nvidia.com/gpu.
 # macOS, Linux und Windows (WSL2 oder Git Bash). Für PowerShell gibt es setup.ps1.
 #
 #   ./setup/setup.sh --vorbereiten   # einmal mit Internet: Images ziehen, Modell laden

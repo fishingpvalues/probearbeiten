@@ -20,10 +20,20 @@ nvidia.com/gpu.count=4
 
 ## vllm-sim
 
-Image `probearbeit/vllm-sim:0.1`, Entrypoint `vllm serve`. Es nimmt die Argumente von `vllm serve`,
+Image `probearbeit/vllm-sim:0.1`, Entrypoint `vllm serve`, lauscht wie vLLM auf Port 8000. Es nimmt die Argumente von `vllm serve`,
 rechnet aus, ob Gewichte und KV-Cache in den Speicher der zugeteilten Karten passen, und bricht mit
 den Meldungen ab, die auch vLLM ausgeben würde. Läuft der Start durch, beantwortet es
 OpenAI-Requests, indem es sie an `SIM_BACKEND_URL` weiterleitet.
+
+```text
+Client ──> vllm-sim "Qwen/Qwen3.5-122B-A10B-FP8"   (GPU-Node: Speicher, Start, Fehler wie echt)
+               │
+               └──> kleines Modell auf der CPU      (liefert die eigentlichen Antworten)
+```
+
+Die Simulation sagt dir, ob ein Modell auf die Karten passt und wie viel KV-Cache bleibt. Sie sagt
+nichts über Durchsatz, Latenz oder Antwortqualität des großen Modells: Die kommen vom kleinen
+Stellvertreter.
 
 ```yaml
 containers:
@@ -42,7 +52,9 @@ containers:
 
 Was simuliert wird:
 
-- **Sichtbare Karten:** so viele, wie der Container über `nvidia.com/gpu` zugeteilt bekommt. Ohne
+- **Sichtbare Karten:** so viele, wie der Container über `nvidia.com/gpu` zugeteilt bekommt. Die
+  Karten eines Nodes sind 0 bis 3, Pods mit Limit bekommen sie von oben (3, 2, ...) in
+  Startreihenfolge. Ohne
   Limit, aber mit `NVIDIA_VISIBLE_DEVICES` sieht er die genannten Karten (`all` = alle des Nodes),
   ohne dass der Scheduler davon weiß. Das ist auch auf echter Hardware so.
 - **Speicher pro Karte:** Gewichte, KV-Cache und Overhead von vLLM. Teilen sich mehrere Pods eine
