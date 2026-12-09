@@ -40,9 +40,9 @@ Alle Anwendungen der Agentur sollen künftig über einen zentralen, OpenAI-kompa
 gehen. Jedes Team und jede Anwendung bekommt dort eigene Zugangsdaten mit eigenen Grenzen, und die
 Agentur möchte jederzeit sehen können, wer wie viel nutzt. Für ihre internen Assistenten hat sie
 sich bereits ein Modell ausgesucht, das sie gern auf der eigenen Plattform betreiben würde:
-[Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B). Daneben möchte sie größere Modelle aus dem
-mittwald AI-Hosting nutzen, und zwar über denselben Endpunkt, damit ihre Anwendungen das Modell
-wechseln können, ohne dass jemand Code anfassen muss. Mittelfristig würde sie gern Fragen auf Basis
+[Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B). Daneben möchte sie größere Modelle auf ihren
+GPU-Nodes betreiben und später weitere Anbieter anbinden, und zwar über denselben Endpunkt, damit
+ihre Anwendungen das Modell wechseln können, ohne dass jemand Code anfassen muss. Mittelfristig würde sie gern Fragen auf Basis
 eigener Dokumente beantworten lassen und ein Dashboard haben, das Nutzung und Antwortzeiten zeigt.
 Für den Ausbau hat die Agentur außerdem zwei GPU-Nodes gebucht und möchte wissen, welche Modelle
 darauf sinnvoll laufen und wie viele Nutzer*innen sie damit bedienen kann.
@@ -65,10 +65,8 @@ Rolle des GPU Operators und meldet die Karten an, und das Image `probearbeit/vll
 beim Start wie vLLM, mit derselben Speicherrechnung und denselben Fehlermeldungen. Seine Antworten
 holt es sich von einem echten Modell, das du ihm nennst. Das Wunschmodell der Agentur liegt als
 GGUF-Datei bereit und läuft auch ohne Grafikkarte auf der CPU. Womit du es betreibst, entscheidest
-du. Auf unsere eigenen Cluster hast du keinen Zugriff und brauchst ihn auch nicht, Internet hast du.
-Für das mittwald AI-Hosting bekommst du von uns einen API-Key, der nur heute gilt. Er gehört nicht
-ins Repository und nicht im Klartext in ein Manifest, und bitte schick darüber keine
-personenbezogenen Daten.
+du. Alles läuft lokal auf diesem Laptop. Auf unsere Cluster und Systeme hast du keinen Zugriff und
+brauchst ihn auch nicht. Internet hast du, zum Beispiel für Dokumentation, Images und Pakete.
 
 Wie du den Cluster startest und was die Simulation genau kann, steht in
 [`setup/README.md`](setup/README.md) und [`sim/README.md`](sim/README.md).
@@ -77,8 +75,8 @@ Wie du den Cluster startest und was die Simulation genau kann, steht in
 
 Baue die Plattform der Agentur in deinem lokalen Cluster so weit auf, wie du kommst, und stell sie
 uns anschließend vor. Mindestens sollte das Wunschmodell der Agentur über einen zentralen Endpunkt
-mit eigenem API-Key erreichbar sein und über denselben Endpunkt auch ein Modell aus dem mittwald
-AI-Hosting. Alles Weitere priorisierst du selbst.
+mit eigenem API-Key erreichbar sein und über denselben Endpunkt auch ein Modell, das auf einem der
+GPU-Nodes läuft. Alles Weitere priorisierst du selbst.
 
 In deiner Vorstellung möchten wir verstehen, wie du die Aufgabe angegangen bist und welche
 Architektur du gewählt hast, und warum du dich für genau diese Bausteine entschieden hast. Erzähl
