@@ -1,0 +1,89 @@
+# Simulationsschicht für das Übungscluster. Nur lokal, nicht in echten Clustern verwenden.
+#
+# 1. vllm-sim liest den eigenen Pod und den Node, um GPU-Zuteilung, GPU-Speicher und
+#    simulierte GPU-Fehler zu sehen (nur lesend).
+# 2. gpu-operator-sim meldet die simulierten GPUs an den Nodes an (wie Device-Plugin/GPU-Operator).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vllm-sim-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "nodes"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vllm-sim-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vllm-sim-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: system:serviceaccounts
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gpu-operator
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gpu-operator-sim
+  namespace: gpu-operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: gpu-operator-sim
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "patch"]
+  - apiGroups: [""]
+    resources: ["nodes/status"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: gpu-operator-sim
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: gpu-operator-sim
+subjects:
+  - kind: ServiceAccount
+    name: gpu-operator-sim
+    namespace: gpu-operator
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gpu-operator-sim
+  namespace: gpu-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: gpu-operator-sim}
+  template:
+    metadata:
+      labels: {app: gpu-operator-sim}
+    spec:
+      serviceAccountName: gpu-operator-sim
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - {key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}
+      containers:
+        - name: operator
+          image: probearbeit/vllm-sim:0.1
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "-u", "/opt/vllm-sim/gpu_operator_sim.py"]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}

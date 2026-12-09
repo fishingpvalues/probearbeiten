@@ -1,0 +1,4 @@
+# Images, die setup.sh per `kind load` ins Cluster lädt (vorher mit --vorbereiten gezogen).
+ghcr.io/ggml-org/llama.cpp:server
+ghcr.io/berriai/litellm:main-stable
+curlimages/curl:8.11.1
