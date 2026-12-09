@@ -2,13 +2,12 @@
 
 Hallo und schön, dass du da bist!
 
-Heute arbeitest du ca. 4,5 Stunden an einer Aufgabe, die nah an unserem Alltag im AI-Hosting ist:
+Heute arbeitest du ca. 4,5 Stunden an einer Aufgabe aus unserem Alltag im AI-Hosting:
 ein LLM in Kubernetes bereitstellen, ein Gateway davorsetzen, messen und GPU-Kapazität planen.
 Am Ende stellst du uns in 30 Minuten vor, was du gemacht hast.
 
 Du musst nicht alles schaffen. Uns interessiert, wie du vorgehst, was du priorisierst und wie du
-Entscheidungen begründest. Eine sauber begründete halbe Lösung ist mehr wert als eine
-unverstandene ganze.
+Entscheidungen begründest. Eine sauber begründete halbe Lösung ist mehr wert als eine ganze, die du nicht verstehst.
 
 ## Ablauf
 
@@ -22,8 +21,8 @@ unverstandene ganze.
 | 3:15 | Teil D: GPU-Planung (ca. 45 min) |
 | 4:00 | Vorstellung und Gespräch (ca. 30 min) |
 
-Die Zeiten sind Richtwerte. Wenn du merkst, dass du hängst, frag uns oder geh weiter.
-Die Teile bauen aufeinander auf, arbeite sie der Reihe nach ab.
+Die Zeiten sind Richtwerte. Wenn du hängen bleibst, frag uns oder mach weiter.
+Die Teile bauen aufeinander auf. Arbeite sie der Reihe nach ab.
 
 ## Spielregeln
 
@@ -32,7 +31,7 @@ Die Teile bauen aufeinander auf, arbeite sie der Reihe nach ab.
 - Fragen sind ausdrücklich erwünscht. Wir sitzen in der Nähe und helfen, wenn etwas an der
   Umgebung klemmt.
 - Für echte GPU-Inferenz bekommst du einen API-Key für unsere öffentliche AI-Hosting-API. Er gilt
-  nur heute. Bitte nicht ins Repo, nicht in ein Image und nicht in ein Manifest im Klartext.
+  nur heute. Bitte nicht ins Repo, nicht in ein Image und nicht im Klartext in ein Manifest.
 - Schick über die API keine personenbezogenen oder vertraulichen Daten. Die Anfragen laufen über
   unsere normale Produktinfrastruktur.
 
@@ -48,8 +47,7 @@ Die Teile bauen aufeinander auf, arbeite sie der Reihe nach ab.
 ## Umgebung
 
 Alles läuft lokal auf diesem Rechner in einem Kubernetes-Cluster mit [kind](https://kind.sigs.k8s.io/).
-Es gibt keine echten GPUs. Damit sich das Cluster trotzdem wie ein GPU-Cluster verhält, läuft eine
-kleine Simulationsschicht mit:
+Es gibt keine echten GPUs. Damit sich der Cluster trotzdem wie ein GPU-Cluster verhält, läuft eine kleine Simulationsschicht mit:
 
 | Node | Rolle |
 |---|---|
@@ -86,7 +84,7 @@ vllm-sim kennt diese Modelle, jeweils auch mit den Endungen `-FP8`, `-AWQ` und `
 `Qwen/Qwen3-235B-A22B`, `meta-llama/Llama-3.1-8B-Instruct`. Der Quellcode liegt unter `sim/`, falls
 du nachsehen willst, was genau simuliert wird.
 
-Außerdem bereit:
+Außerdem stehen bereit:
 
 - unter `/models` auf jedem Worker: `Qwen3-0.6B-Q8_0.gguf` (610 MB, lokal im Ordner `models/`)
 - Images im Cluster: `ghcr.io/ggml-org/llama.cpp:server`, `ghcr.io/berriai/litellm:main-stable`,
@@ -152,20 +150,18 @@ passiert.
 - Modell Y und Modell Z: je `Qwen/Qwen3-8B`
 
 Schreibe die Deployments mit `vllm-sim` und bring sie im Cluster zum Laufen, soweit das geht.
-Was geht nicht, warum, und welche Optionen gibt es? Wie könnten sich Y und Z eine Karte teilen,
+Was geht nicht? Warum? Welche Optionen gibt es? Wie könnten sich Y und Z eine Karte teilen,
 und was spricht dafür oder dagegen?
 
 **Sizing.** Die Agentur möchte `Qwen/Qwen3-32B` mit 32k Kontext für ca. 20 gleichzeitige Nutzer
 auf einer 48-GB-Karte.
 
 1. Wie viel Speicher brauchen die Gewichte bei BF16, FP8 und 4-Bit (AWQ/GPTQ)?
-2. Wie viel KV-Cache braucht ein Token, wie viel eine volle 32k-Sequenz? Die `config.json` des
-   Modells auf Hugging Face hilft.
-3. Passt das? Wenn nicht: Was schlägst du der Agentur vor?
+2. Wie viel KV-Cache braucht ein Token, wie viel eine volle 32k-Sequenz? Die `config.json` des Modells auf Hugging Face hilft dir weiter.
+3. Passt das? Wenn nicht, was schlägst du der Agentur vor?
 4. Wie sähe dein `vllm serve`-Aufruf aus?
 
-Rechne zuerst selbst und prüfe dann mit `vllm-sim`. Wenn deine Rechnung und die Simulation
-auseinanderliegen: Woran könnte das liegen?
+Rechne zuerst selbst und prüfe dann mit `vllm-sim`. Wenn deine Rechnung und die Simulation auseinanderliegen, woran könnte das liegen?
 
 ## Abgabe
 
@@ -174,7 +170,6 @@ fest, was du gemacht hast, welche Annahmen du getroffen hast und was offen ist. 
 
 ## Vorstellung
 
-Zeig uns, was läuft, was nicht, und was du als Nächstes machen würdest. Folien brauchst du nicht,
-das Terminal und deine Notizen reichen völlig.
+Zeig uns, was läuft, was nicht und was du als Nächstes machen würdest. Folien brauchst du nicht. Das Terminal und deine Notizen reichen völlig.
 
 Viel Erfolg und viel Spaß!
