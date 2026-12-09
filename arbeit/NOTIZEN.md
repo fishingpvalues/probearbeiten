@@ -29,6 +29,4 @@
 - Sizing (Rechnung):
 - Vorschlag an die Agentur:
 
-## Ereignisse
-
 ## Was ich als Nächstes machen würde

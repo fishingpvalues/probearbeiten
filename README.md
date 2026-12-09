@@ -23,9 +23,7 @@ unverstandene ganze.
 | 4:00 | Vorstellung und Gespräch (ca. 30 min) |
 
 Die Zeiten sind Richtwerte. Wenn du merkst, dass du hängst, frag uns oder geh weiter.
-
-Wie im echten Betrieb kann während des Tages auch mal etwas passieren, auf das du reagieren
-musst. Wir sagen dir dann Bescheid.
+Die Teile bauen aufeinander auf, arbeite sie der Reihe nach ab.
 
 ## Spielregeln
 
@@ -44,7 +42,7 @@ musst. Wir sagen dir dann Bescheid.
 - **Inferenz:** Verständnis davon, was Modellgröße, Quantisierung, Kontext und Parallelität kosten
 - **Messen:** belastbare Zahlen statt Bauchgefühl
 - **GPU-Planung:** selbst rechnen können, Grenzen erkennen, Alternativen vorschlagen
-- **Vorgehen:** priorisieren, Annahmen aufschreiben, bei Störungen ruhig eingrenzen
+- **Vorgehen:** priorisieren, Annahmen aufschreiben, Fehler systematisch eingrenzen
 - **Kommunikation:** verständlich erklären, was läuft, was nicht und warum
 
 ## Umgebung
@@ -63,7 +61,7 @@ kleine Simulationsschicht mit:
 **`gpu-operator-sim`** (Namespace `gpu-operator`) macht, was auf echten Nodes GPU-Operator und
 Device-Plugin tun: Er meldet `nvidia.com/gpu` als Ressource an, setzt die Labels
 `nvidia.com/gpu.product` und `nvidia.com/gpu.memory` und den Taint
-`nvidia.com/gpu=present:NoSchedule`. Fällt eine Karte aus, meldet er sie ab.
+`nvidia.com/gpu=present:NoSchedule`.
 
 **`probearbeit/vllm-sim:0.1`** ist ein Image, das sich beim Start wie `vllm serve` verhält.
 Es nimmt die gleichen Argumente, rechnet aus, ob Gewichte und KV-Cache in den (simulierten)
