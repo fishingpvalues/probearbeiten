@@ -42,9 +42,8 @@ Agentur möchte jederzeit sehen können, wer wie viel nutzt. Für ihre internen 
 sich bereits ein Modell ausgesucht, das sie gern auf der eigenen Plattform betreiben würde:
 [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B). Daneben möchte sie größere Modelle auf ihren
 GPU-Nodes betreiben und später weitere Anbieter anbinden, und zwar über denselben Endpunkt, damit
-ihre Anwendungen das Modell wechseln können, ohne dass jemand Code anfassen muss. Mittelfristig
-würde sie gern Fragen auf Basis eigener Dokumente beantworten lassen und ein Dashboard haben, das
-Nutzung und Antwortzeiten zeigt.
+ihre Anwendungen das Modell wechseln können, ohne dass jemand Code anfassen muss. Mittelfristig würde sie gern Fragen auf Basis
+eigener Dokumente beantworten lassen und ein Dashboard haben, das Nutzung und Antwortzeiten zeigt.
 Für den Ausbau hat die Agentur außerdem zwei GPU-Nodes gebucht und möchte wissen, welche Modelle
 darauf sinnvoll laufen und wie viele Nutzer*innen sie damit bedienen kann.
 
