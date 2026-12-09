@@ -31,5 +31,6 @@ Bereit liegen:
   https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
 - Images im Cluster: `probearbeit/vllm-sim:0.1` und `curlimages/curl:8.11.1`. Alles Weitere
   ziehst du aus dem Internet.
+- mittwald AI-Hosting: `https://llm.aihosting.mittwald.de/v1`
 
 Ein metrics-server ist nicht installiert, `kubectl top` funktioniert also nicht.
