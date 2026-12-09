@@ -16,7 +16,7 @@ und deinen technischen Ansatz zu zeigen, und am Ende ein gutes Gespräch zwische
 
 ## Was erwarten wir von dir?
 
-Am Ende der Probearbeit, um **[UHRZEIT] Uhr**, stellst du uns deine Lösung vor. Bis dahin teilst du
+Am Ende der Probearbeit, um **16 Uhr**, stellst du uns deine Lösung vor. Bis dahin teilst du
 dir die Zeit selbst ein. Wie du die Vorstellung gestaltest, ist dir überlassen.
 Du kannst uns dein Terminal zeigen, eine Skizze oder ein paar Folien, aber denk daran: Wir wollen
 dich kennenlernen und nicht nur deine Folien. Wir freuen uns, wenn du dabei auch erzählst, wie du
