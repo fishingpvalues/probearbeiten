@@ -16,7 +16,7 @@ und deinen technischen Ansatz zu zeigen, und am Ende ein gutes Gespräch zwische
 
 ## Was erwarten wir von dir?
 
-Am Ende der Probearbeit, um **16 Uhr**, stellst du uns deine Lösung vor. Bis dahin teilst du
+Am Ende der Probearbeit, um **15:30 Uhr**, stellst du uns deine Lösung vor. Bis dahin teilst du
 dir die Zeit selbst ein. Wie du die Vorstellung gestaltest, ist dir überlassen.
 Du kannst uns dein Terminal zeigen, eine Skizze oder ein paar Folien, aber denk daran: Wir wollen
 dich kennenlernen und nicht nur deine Folien. Wir freuen uns, wenn du dabei auch erzählst, wie du
@@ -94,11 +94,14 @@ AI-Hosting. Alles Weitere priorisierst du selbst.
 
 In deiner Vorstellung möchten wir verstehen, wie du die Aufgabe angegangen bist und welche
 Architektur du gewählt hast, und warum du dich für genau diese Bausteine entschieden hast. Erzähl
-uns, wie die Agentur mit deiner Lösung ihre Teams, Zugänge und Kosten im Griff behält und wie die
-Plattform auf den beiden GPU-Nodes aussehen würde: welche Modelle du der Agentur für ihre
-Anforderungen empfiehlst, wie du sie auf die Karten verteilst und ob die Hardware dafür reicht. Alles, was dir darüber
-hinaus wichtig erscheint, um deinen Ansatz zu verstehen, ist ebenso willkommen, auch ein Konzept,
-wie die Agentur ihre Mitarbeitenden auf die neue Plattform mitnimmt.
+uns, wie die Agentur mit deiner Lösung ihre Teams, Zugänge und Kosten im Griff behält.
+
+Wenn du darüber hinaus Zeit hast, freuen wir uns über deine Gedanken zu den beiden GPU-Nodes:
+welche Modelle du der Agentur für ihre Anforderungen empfiehlst, wie du sie auf die Karten
+verteilst und ob die Hardware dafür reicht. Ein begründetes Konzept genügt, ob du es mit der
+Simulation prüfst, entscheidest du. Ebenso willkommen ist alles, was dir sonst wichtig erscheint,
+etwa ein Dashboard, Antworten auf Basis eigener Dokumente oder ein Konzept, wie die Agentur ihre
+Mitarbeitenden auf die neue Plattform mitnimmt.
 
 Deine Ergebnisse legst du im Ordner `arbeit/` ab.
 
