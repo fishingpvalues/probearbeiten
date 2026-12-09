@@ -2,7 +2,7 @@
 # Windows (PowerShell 5.1 oder 7, Docker Desktop). Gleiche Schritte wie setup.sh.
 #
 #   .\setup\setup.ps1 -Vorbereiten   # einmal mit Internet: Images ziehen, Modell laden
-#   .\setup\setup.ps1                # Cluster anlegen/prüfen, danach offline nutzbar
+#   .\setup\setup.ps1                # Cluster anlegen/prüfen
 param([switch]$Vorbereiten)
 # Nicht 'Stop': In Windows PowerShell 5.1 wird sonst jede stderr-Zeile eines nativen Programms
 # (kind, docker) zum Abbruch. Fehler werden über $LASTEXITCODE geprüft, Cmdlets mit -ErrorAction Stop.

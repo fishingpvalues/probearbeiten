@@ -3,7 +3,7 @@
 # macOS, Linux und Windows (WSL2 oder Git Bash). Für PowerShell gibt es setup.ps1.
 #
 #   ./setup/setup.sh --vorbereiten   # einmal mit Internet: Images ziehen, Modell laden
-#   ./setup/setup.sh                 # Cluster anlegen/prüfen, danach offline nutzbar
+#   ./setup/setup.sh                 # Cluster anlegen/prüfen
 set -euo pipefail
 
 cd "$(dirname "$0")/.."   # Repo-Wurzel
@@ -70,7 +70,7 @@ if [ "$n" -lt 2 ]; then
   exit 1
 fi
 
-# Vorab gezogene Images ins Cluster laden, damit am Tag kein Registry-Zugriff nötig ist.
+# Vorab gezogene Images ins Cluster laden, damit der Start nicht vom Registry-Download abhängt.
 for img in $(images); do
   if docker image inspect "$img" >/dev/null 2>&1; then
     load "$img"

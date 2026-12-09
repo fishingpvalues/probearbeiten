@@ -46,7 +46,8 @@ Die Teile bauen aufeinander auf. Arbeite sie der Reihe nach ab.
 
 ## Umgebung
 
-Alles läuft lokal auf diesem Rechner in einem Kubernetes-Cluster mit [kind](https://kind.sigs.k8s.io/).
+Alles läuft lokal auf diesem Laptop in einem Kubernetes-Cluster mit [kind](https://kind.sigs.k8s.io/).
+Zugriff auf unsere eigenen Cluster hast du nicht und brauchst du nicht. Internet steht dir zur Verfügung.
 Es gibt keine echten GPUs. Damit sich der Cluster trotzdem wie ein GPU-Cluster verhält, läuft eine kleine Simulationsschicht mit:
 
 | Node | Rolle | Labels |
@@ -99,7 +100,7 @@ Außerdem stehen bereit:
 ### Starten
 
 Voraussetzungen: Docker (Docker Desktop, OrbStack, Colima oder Docker Engine), `kind`, `kubectl`.
-Auf dem Rechner für heute ist alles vorbereitet.
+Auf dem Laptop für heute ist alles vorbereitet.
 
 macOS, Linux, Windows mit WSL2 oder Git Bash:
 
@@ -118,7 +119,7 @@ Windows PowerShell:
 Falls PowerShell das Skript blockiert: `Set-ExecutionPolicy -Scope Process Bypass`.
 
 Das Setup ist idempotent, du kannst es jederzeit erneut laufen lassen. Mit `--vorbereiten`
-(bzw. `-Vorbereiten`) lädt es Images und Modell aus dem Internet, das ist auf diesem Rechner schon
+(bzw. `-Vorbereiten`) lädt es Images und Modell aus dem Internet, das ist auf diesem Laptop schon
 passiert.
 
 ## Teil A: Modell bereitstellen
@@ -152,7 +153,7 @@ passiert.
 
 ## Teil D: GPU-Planung
 
-**Scheduling.** Eine Agentur möchte drei Modelle auf unseren beiden GPU-Nodes:
+**Scheduling.** Eine Agentur möchte drei Modelle auf den beiden simulierten GPU-Nodes deines lokalen Clusters:
 
 - Modell X: `Qwen/Qwen3-32B` in BF16, laut Doku mit `--tensor-parallel-size 2`
 - Modell Y und Modell Z: je `Qwen/Qwen3-8B`
