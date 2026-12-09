@@ -49,22 +49,27 @@ Die Teile bauen aufeinander auf. Arbeite sie der Reihe nach ab.
 Alles läuft lokal auf diesem Rechner in einem Kubernetes-Cluster mit [kind](https://kind.sigs.k8s.io/).
 Es gibt keine echten GPUs. Damit sich der Cluster trotzdem wie ein GPU-Cluster verhält, läuft eine kleine Simulationsschicht mit:
 
-| Node | Rolle |
-|---|---|
-| `probearbeit-control-plane` | Control Plane |
-| `probearbeit-worker` | CPU-Node |
-| `probearbeit-worker2` | GPU-Node, 1x `nvidia.com/gpu` (48 GB, simuliert) |
-| `probearbeit-worker3` | GPU-Node, 1x `nvidia.com/gpu` (48 GB, simuliert) |
+| Node | Rolle | Labels |
+|---|---|---|
+| `probearbeit-control-plane` | Control Plane | |
+| `probearbeit-worker` | CPU-Node | `node-role/cpu=true` |
+| `probearbeit-worker2` | GPU-Node, 1x `nvidia.com/gpu` (48 GB, simuliert) | `node-role/gpu=true`, `nvidia.com/gpu.product`, `nvidia.com/gpu.memory` |
+| `probearbeit-worker3` | GPU-Node, 1x `nvidia.com/gpu` (48 GB, simuliert) | wie `probearbeit-worker2` |
+
+Eine 48-GB-Karte meldet `nvidia.com/gpu.memory: 46068` (MiB), so viel zeigt auch `nvidia-smi` an.
+Ein metrics-server ist nicht installiert, `kubectl top` funktioniert also nicht.
 
 **`gpu-operator-sim`** (Namespace `gpu-operator`) macht, was auf echten Nodes GPU-Operator und
-Device-Plugin tun: Er meldet `nvidia.com/gpu` als Ressource an, setzt die Labels
-`nvidia.com/gpu.product` und `nvidia.com/gpu.memory` und den Taint
+Device-Plugin tun: Er meldet `nvidia.com/gpu` als Ressource an und setzt den Taint
 `nvidia.com/gpu=present:NoSchedule`.
 
 **`probearbeit/vllm-sim:0.1`** ist ein Image, das sich beim Start wie `vllm serve` verhält.
 Es nimmt die gleichen Argumente, rechnet aus, ob Gewichte und KV-Cache in den (simulierten)
-GPU-Speicher passen, und bricht mit den gleichen Fehlermeldungen ab wie vLLM. Läuft der Start
-durch, leitet es Requests an `SIM_BACKEND_URL` weiter, zum Beispiel an dein Modell aus Teil A.
+GPU-Speicher passen, und bricht mit den gleichen Fehlermeldungen ab wie vLLM. Es berücksichtigt
+auch, wenn mehrere Pods auf dieselbe Karte zugreifen. Läuft der Start durch, leitet es Requests an
+`SIM_BACKEND_URL` weiter, zum Beispiel an dein Modell aus Teil A. vLLM-Flags, die für die
+Speicherrechnung keine Rolle spielen, nimmt es an und meldet sie im Log als „ohne Wirkung in der
+Simulation“.
 
 ```yaml
 containers:
@@ -73,7 +78,7 @@ containers:
     args: ["Qwen/Qwen3-8B", "--max-model-len", "16384"]
     env:
       - name: SIM_BACKEND_URL
-        value: http://<dein-llama-service>:<port>
+        value: http://<dein-llama-service>:<port>   # Basis-URL, ohne /v1
     resources:
       limits:
         nvidia.com/gpu: 1
@@ -87,7 +92,7 @@ du nachsehen willst, was genau simuliert wird.
 Außerdem stehen bereit:
 
 - unter `/models` auf jedem Worker: `Qwen3-0.6B-Q8_0.gguf` (610 MB, lokal im Ordner `models/`)
-- Images im Cluster: `ghcr.io/ggml-org/llama.cpp:server`, `ghcr.io/berriai/litellm:main-stable`,
+- Images im Cluster: `ghcr.io/ggml-org/llama.cpp:server-b13119`, `ghcr.io/berriai/litellm:v1.113.0`,
   `curlimages/curl:8.11.1`
 - öffentliche AI-Hosting-API: `https://llm.aihosting.mittwald.de/v1` (OpenAI-kompatibel)
 
@@ -128,15 +133,18 @@ passiert.
 1. Setze [LiteLLM](https://docs.litellm.ai/) als Proxy vor die Modelle.
 2. Nach außen sollen zwei Modellnamen sichtbar sein:
    - `lokal`: dein Modell aus Teil A
-   - `gross`: ein Modell deiner Wahl aus der öffentlichen API (`GET /v1/models`)
+   - `gross`: ein Chat-Modell deiner Wahl aus der öffentlichen API (`GET /v1/models` listet auch
+     Embedding-, Audio- und OCR-Modelle)
 3. Der API-Key für die öffentliche API darf nicht im Repo oder im Image landen.
 4. Wenn `gross` nicht erreichbar ist, sollen Anfragen auf `lokal` ausweichen. Zeige, dass das
-   funktioniert.
+   funktioniert. Wie du den Ausfall herbeiführst, entscheidest du.
 
 ## Teil C: Messen
 
 1. Schreibe ein kleines Lasttest-Skript (Sprache frei), das parallele Streaming-Requests schickt
-   und pro Request Time to First Token (TTFT) und Tokens/s misst. Ausgabe: p50 und p95.
+   und pro Request Time to First Token (TTFT) und Decode-Tokens/s (generierte Tokens nach dem
+   ersten Token geteilt durch die Zeit dafür) misst. Ausgabe: jeweils p50 und p95, dazu der
+   Gesamtdurchsatz in Tokens/s über alle Requests.
 2. Miss `lokal` mit 1, 4 und 8 parallelen Nutzern.
 3. Schicke während eines Laufs mit kurzen Prompts zusätzlich einen sehr langen Prompt (mehrere
    tausend Tokens). Was passiert mit der TTFT der kurzen Requests? Warum?

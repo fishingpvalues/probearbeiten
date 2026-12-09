@@ -1,6 +1,7 @@
-# Lokales Übungscluster: 1 Control-Plane, 1 CPU-Worker, 2 simulierte GPU-Worker.
-# Die "GPUs" sind nur Extended Resources (nvidia.com/gpu), die setup.sh auf die
-# Nodes patcht. Gerechnet wird auf der CPU des Laptops.
+# Lokaler Übungscluster: 1 Control-Plane, 1 CPU-Worker, 2 simulierte GPU-Worker.
+# Die Labels stehen hier. Die Ressource nvidia.com/gpu und den Taint setzt gpu-operator-sim
+# (sim/gpu_operator_sim.py). Gerechnet wird auf der CPU des Rechners.
+# nvidia.com/gpu.memory in MiB, wie nvidia-smi es bei einer 48-GB-Karte (z. B. L40S) meldet.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: probearbeit
@@ -17,7 +18,7 @@ nodes:
     labels:
       node-role/gpu: "true"
       nvidia.com/gpu.product: SIM-GPU-48GB
-      nvidia.com/gpu.memory: "49152"
+      nvidia.com/gpu.memory: "46068"
     extraMounts:
       - hostPath: ./models
         containerPath: /models
@@ -26,7 +27,7 @@ nodes:
     labels:
       node-role/gpu: "true"
       nvidia.com/gpu.product: SIM-GPU-48GB
-      nvidia.com/gpu.memory: "49152"
+      nvidia.com/gpu.memory: "46068"
     extraMounts:
       - hostPath: ./models
         containerPath: /models

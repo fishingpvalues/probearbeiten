@@ -14,11 +14,11 @@
 
 ## Teil C: Messen
 
-| Parallele Nutzer | TTFT p50 | TTFT p95 | Tokens/s p50 |
-|---|---|---|---|
-| 1 | | | |
-| 4 | | | |
-| 8 | | | |
+| Parallele Nutzer | TTFT p50 | TTFT p95 | Decode-Tokens/s p50 | Decode-Tokens/s p95 | Gesamt Tokens/s |
+|---|---|---|---|---|---|
+| 1 | | | | | |
+| 4 | | | | | |
+| 8 | | | | | |
 
 - Beobachtung mit langem Prompt:
 - Stellschrauben in vLLM:

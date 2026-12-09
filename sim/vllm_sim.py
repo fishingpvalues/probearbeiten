@@ -25,6 +25,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import re
 import urllib.request
 from datetime import datetime
 from typing import NoReturn
@@ -43,7 +44,9 @@ MODELS = {
     "meta-llama/Llama-3.1-8B-Instruct": dict(params=8.03e9, layers=32, kv_heads=8, head_dim=128, hidden=4096, vocab=128256, tied=False, max_pos=131072),
 }
 QUANT_SUFFIX = {"-FP8": "fp8", "-AWQ": "awq", "-GPTQ-Int4": "gptq"}
-BYTES_PER_PARAM = {"bf16": 2.0, "fp8": 1.02, "awq": 0.53, "gptq": 0.53}
+BYTES_PER_PARAM = {"bf16": 2.0, "fp8": 1.02, "awq": 0.53, "gptq": 0.53, "bitsandbytes": 0.56}
+# Methoden, die vLLM beim Laden auf ein unquantisiertes Modell anwenden kann
+ONLINE_QUANT = {"fp8", "bitsandbytes"}
 
 # Speicher, den vLLM außerhalb von Gewichten und KV-Cache belegt (Aktivierungen, CUDA-Graphs, NCCL)
 OVERHEAD_GIB = 1.8
@@ -170,30 +173,31 @@ def build_parser():
     p.add_argument("--pipeline-parallel-size", "-pp", type=int, default=1)
     p.add_argument("--data-parallel-size", "-dp", type=int, default=1)
     p.add_argument("--gpu-memory-utilization", type=float, default=0.9)
-    p.add_argument("--max-model-len", type=str)
-    p.add_argument("--kv-cache-dtype", default="auto", choices=["auto", "fp8", "fp8_e4m3", "fp8_e5m2", "bfloat16"])
+    p.add_argument("--max-model-len", type=human_readable_int)
+    p.add_argument("--kv-cache-dtype", default="auto")
     p.add_argument("--quantization", "-q")
     p.add_argument("--dtype", default="auto")
     p.add_argument("--max-num-seqs", type=int, default=256)
-    p.add_argument("--max-num-batched-tokens", type=int)
+    p.add_argument("--max-num-batched-tokens", type=human_readable_int)
     p.add_argument("--enforce-eager", action="store_true")
     p.add_argument("--api-key")
-    # akzeptiert, aber ohne Wirkung in der Simulation
+    # Flags ohne Wert, die vLLM kennt. Alle anderen unbekannten Flags nimmt main() per
+    # parse_known_args an und meldet sie als "ohne Wirkung in der Simulation".
     for flag in ["--enable-prefix-caching", "--no-enable-prefix-caching", "--enable-chunked-prefill",
                  "--no-enable-chunked-prefill", "--enable-auto-tool-choice", "--trust-remote-code",
                  "--disable-log-requests", "--enable-log-requests", "--disable-log-stats",
-                 "--enable-expert-parallel", "--async-scheduling"]:
+                 "--enable-expert-parallel", "--async-scheduling", "--disable-custom-all-reduce",
+                 "--enable-lora", "--disable-frontend-multiprocessing", "--enable-sleep-mode"]:
         p.add_argument(flag, action="store_true")
-    for flag in ["--tool-call-parser", "--reasoning-parser", "--chat-template", "--generation-config",
-                 "--download-dir", "--swap-space", "--block-size", "--seed", "--uvicorn-log-level",
-                 "--limit-mm-per-prompt", "--compilation-config", "--speculative-config"]:
-        p.add_argument(flag)
     return p
 
 
 def normalize_argv(argv):
-    # Container kann `vllm serve <model> ...` oder `python -m vllm... ` oder nur Flags bekommen
-    argv = [a for a in argv if a not in ("vllm", "serve")]
+    # Container kann `vllm serve <model> ...` als command/args bekommen oder nur `<model> ...`,
+    # weil der Entrypoint schon `vllm serve` ist. Nur führende `vllm`/`serve` entfernen.
+    argv = list(argv)
+    while argv and argv[0] in ("vllm", "serve"):
+        argv.pop(0)
     out = []
     for a in argv:  # --flag=value
         if a.startswith("--") and "=" in a:
@@ -220,9 +224,18 @@ def resolve_model(name, quant_flag):
         if name.endswith(suffix):
             base, quant = name[: -len(suffix)], q
     if quant_flag:
-        quant = {"awq": "awq", "awq_marlin": "awq", "gptq": "gptq", "gptq_marlin": "gptq", "fp8": "fp8"}.get(quant_flag, quant_flag)
-        if quant not in BYTES_PER_PARAM:
-            fail("ValueError", f"Unknown quantization method: {quant_flag}.")
+        flag_q = {"awq": "awq", "awq_marlin": "awq", "gptq": "gptq", "gptq_marlin": "gptq", "fp8": "fp8",
+                  "bitsandbytes": "bitsandbytes"}.get(quant_flag)
+        if flag_q is None:
+            fail("ValueError", f"Unknown quantization method: {quant_flag}. vllm-sim kennt: awq, awq_marlin, gptq, "
+                               f"gptq_marlin, fp8, bitsandbytes.")
+        if quant == "bf16" and flag_q not in ONLINE_QUANT:
+            # Checkpoint ist nicht quantisiert, AWQ/GPTQ brauchen aber eine quantization_config im Modell
+            fail("ValueError", f"Cannot find the config file for {quant_flag}")
+        if quant != "bf16" and flag_q != quant:
+            fail("ValueError", f"Quantization method specified in the model config ({quant}) does not match the "
+                               f"quantization method specified in the `quantization` argument ({quant_flag}).")
+        quant = flag_q
     if base not in MODELS:
         fail("OSError", f"We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them "
                         f"in the cached files. Check your internet connection or see how to run the library in offline "
@@ -230,12 +243,17 @@ def resolve_model(name, quant_flag):
     return base, quant, MODELS[base]
 
 
-def parse_len(s, default):
-    if s is None:
-        return default
-    s = s.lower()
-    mult = 1024 if s.endswith("k") else 1
-    return int(float(s.rstrip("k")) * mult)
+def human_readable_int(value):
+    """Wie vLLM: 1k = 1000, 1K = 1024, ebenso m/M und g/G. 25.6k = 25600."""
+    m = re.fullmatch(r"(-?\d+(?:\.\d+)?)([kKmMgG]?)", str(value).strip())
+    if not m:
+        raise argparse.ArgumentTypeError(f"Invalid number: {value!r}. Expected e.g. 4096, 32k, 32K.")
+    num, unit = float(m.group(1)), m.group(2)
+    mult = {"": 1, "k": 10**3, "m": 10**6, "g": 10**9, "K": 2**10, "M": 2**20, "G": 2**30}[unit]
+    result = num * mult
+    if unit in "KMG" and unit and not num.is_integer():
+        raise argparse.ArgumentTypeError(f"Decimals are not allowed with binary suffixes like {unit}: {value!r}")
+    return int(result)
 
 
 # ---------------------------------------------------------------- Startsimulation
@@ -245,8 +263,14 @@ def simulate(args, kube):
     if not name:
         fail("ValueError", "No model specified.")
     base, quant, m = resolve_model(name, args.quantization)
-    served = (args.served_model_name or [name])[0]
+    served = args.served_model_name or [name]
     tp, pp = args.tensor_parallel_size, args.pipeline_parallel_size
+    max_len = m["max_pos"] if args.max_model_len is None else args.max_model_len
+    if max_len <= 0:
+        fail("ValueError", f"max_model_len must be a positive integer, got {max_len}.")
+    if max_len > m["max_pos"]:
+        fail("ValueError", f"User-specified max_model_len ({max_len}) is greater than the derived max_model_len "
+                           f"(max_position_embeddings={m['max_pos']} in model's config.json).")
 
     log("INFO", f"vllm-sim: simulierter vLLM-Start, keine echte GPU. model={name} quant={quant} tp={tp}")
     if pp > 1 or args.data_parallel_size > 1:
@@ -299,16 +323,14 @@ def simulate(args, kube):
     if kv_gib <= 0:
         fail("ValueError", "No available memory for the cache blocks. Try increasing `gpu_memory_utilization` when "
                            "initializing the engine.")
+    if not (args.kv_cache_dtype in ("auto", "bfloat16", "float16", "half") or args.kv_cache_dtype.startswith("fp8")):
+        fail("ValueError", f"Unknown kv cache dtype: {args.kv_cache_dtype}")
     kv_bytes = 1 if args.kv_cache_dtype.startswith("fp8") else 2
     per_token = 2 * m["layers"] * m["kv_heads"] * m["head_dim"] * kv_bytes / tp
     kv_tokens = int(kv_gib * GIB / per_token) // 16 * 16
     log("INFO", f"Available KV cache memory: {kv_gib:.2f} GiB")
     log("INFO", f"GPU KV cache size: {kv_tokens:,} tokens")
 
-    max_len = parse_len(args.max_model_len, m["max_pos"])
-    if max_len > m["max_pos"]:
-        fail("ValueError", f"User-specified max_model_len ({max_len}) is greater than the derived max_model_len "
-                           f"(max_position_embeddings={m['max_pos']} in model's config.json).")
     if max_len > kv_tokens:
         need = max_len * per_token / GIB
         fail("ValueError", f"To serve at least one request with the models's max seq len ({max_len}), ({need:.2f} GiB "
@@ -324,26 +346,43 @@ def simulate(args, kube):
 
 # ---------------------------------------------------------------- HTTP
 
+MODEL_FIELD = re.compile(rb'"model"\s*:\s*"(?:[^"\\]|\\.)*"')
+
+
+class Stats:
+    lock = threading.Lock()
+    running = 0
+    success = 0
+    errors = 0
+
+
 class Proxy(http.server.BaseHTTPRequestHandler):
-    served = "model"
+    served: list = []
     max_len = 0
     api_key = None
-    backend = os.environ.get("SIM_BACKEND_URL", "").rstrip("/")
+    # mit oder ohne /v1 am Ende angegeben, beides soll funktionieren
+    backend = re.sub(r"/v1/?$", "", os.environ.get("SIM_BACKEND_URL", "").rstrip("/"))
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *a):
         log("INFO", f'{self.client_address[0]} "{self.requestline}" {a[1] if len(a) > 1 else ""}')
 
-    def send_json(self, code, obj):
-        body = json.dumps(obj).encode()
+    @property
+    def route(self):
+        return urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
+
+    def send_body(self, code, body, ctype):
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
+    def send_json(self, code, obj):
+        self.send_body(code, json.dumps(obj).encode(), "application/json")
+
     def authorized(self):
-        if not self.api_key or self.path in ("/health", "/ping", "/version"):
+        if not self.api_key or not self.route.startswith("/v1"):
             return True
         if self.headers.get("Authorization") == f"Bearer {self.api_key}":
             return True
@@ -353,13 +392,27 @@ class Proxy(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.authorized():
             return
-        if self.path in ("/health", "/ping"):
-            return self.send_json(200, {})
-        if self.path == "/version":
+        route = self.route
+        if route in ("/health", "/ping"):
+            return self.send_body(200, b"", "application/json")
+        if route == "/version":
             return self.send_json(200, {"version": "sim"})
-        if self.path == "/v1/models":
+        if route == "/v1/models":
             return self.send_json(200, {"object": "list", "data": [
-                {"id": self.served, "object": "model", "owned_by": "vllm", "max_model_len": self.max_len}]})
+                {"id": n, "object": "model", "owned_by": "vllm", "root": n, "max_model_len": self.max_len}
+                for n in self.served]})
+        if route == "/metrics":
+            name = self.served[0]
+            body = (f'# HELP vllm:num_requests_running Number of requests currently running.\n'
+                    f'# TYPE vllm:num_requests_running gauge\n'
+                    f'vllm:num_requests_running{{model_name="{name}"}} {Stats.running}\n'
+                    f'# HELP vllm:request_success_total Count of successfully processed requests.\n'
+                    f'# TYPE vllm:request_success_total counter\n'
+                    f'vllm:request_success_total{{model_name="{name}"}} {Stats.success}\n'
+                    f'# HELP vllm_sim:request_error_total Requests mit Fehler (nur vllm-sim).\n'
+                    f'# TYPE vllm_sim:request_error_total counter\n'
+                    f'vllm_sim:request_error_total{{model_name="{name}"}} {Stats.errors}\n')
+            return self.send_body(200, body.encode(), "text/plain; version=0.0.4")
         self.send_json(404, {"detail": "Not Found"})
 
     def do_POST(self):
@@ -371,35 +424,59 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             body = json.loads(raw or b"{}")
         except json.JSONDecodeError:
             return self.send_json(400, {"error": {"message": "invalid JSON", "type": "BadRequestError", "code": 400}})
-        if body.get("model") not in (None, self.served):
-            return self.send_json(404, {"error": {"message": f"The model `{body.get('model')}` does not exist.",
+        model = body.get("model")
+        if model not in (None, *self.served):
+            return self.send_json(404, {"error": {"message": f"The model `{model}` does not exist.",
                                                   "type": "NotFoundError", "param": None, "code": 404}})
         if not self.backend:
             return self.send_json(503, {"error": {"message": "vllm-sim: SIM_BACKEND_URL ist nicht gesetzt, "
                                                              "kein Backend für die Antwort."}})
+        answer_as = json.dumps(model or self.served[0]).encode()
         u = urllib.parse.urlparse(self.backend)
         conn_cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+        with Stats.lock:
+            Stats.running += 1
         try:
-            conn = conn_cls(u.hostname or "", u.port, timeout=600)
-            headers = {"Content-Type": "application/json"}
-            if os.environ.get("SIM_BACKEND_API_KEY"):
-                headers["Authorization"] = f"Bearer {os.environ.get('SIM_BACKEND_API_KEY')}"
-            conn.request("POST", u.path + self.path, body=raw, headers=headers)
-            r = conn.getresponse()
-        except OSError as e:
-            return self.send_json(502, {"error": {"message": f"vllm-sim: Backend {self.backend} nicht erreichbar: {e}"}})
+            try:
+                conn = conn_cls(u.hostname or "", u.port, timeout=600)
+                headers = {"Content-Type": "application/json"}
+                if os.environ.get("SIM_BACKEND_API_KEY"):
+                    headers["Authorization"] = f"Bearer {os.environ.get('SIM_BACKEND_API_KEY')}"
+                conn.request("POST", u.path + self.path, body=raw, headers=headers)
+                r = conn.getresponse()
+            except OSError as e:
+                with Stats.lock:
+                    Stats.errors += 1
+                return self.send_json(502, {"error": {"message": f"vllm-sim: Backend {self.backend} nicht erreichbar: {e}"}})
+            self.relay(r, answer_as)
+            conn.close()
+            with Stats.lock:
+                if r.status < 400:
+                    Stats.success += 1
+                else:
+                    Stats.errors += 1
+        finally:
+            with Stats.lock:
+                Stats.running -= 1
+
+    def relay(self, r, answer_as):
+        """Antwort durchreichen, `model` im Body auf den angefragten Namen umschreiben."""
+        ctype = r.getheader("Content-Type", "application/json")
+        rewrite = lambda b: MODEL_FIELD.sub(b'"model":' + answer_as, b)  # noqa: E731
+        if "text/event-stream" not in ctype:
+            return self.send_body(r.status, rewrite(r.read()), ctype)
         self.send_response(r.status)
-        self.send_header("Content-Type", r.getheader("Content-Type", "application/json"))
+        self.send_header("Content-Type", ctype)
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
         while True:
-            chunk = r.read1(65536)
-            if not chunk:
+            line = r.readline()  # SSE ist zeilenbasiert, so wird kein JSON mitten im Feld getrennt
+            if not line:
                 break
-            self.wfile.write(f"{len(chunk):X}\r\n".encode() + chunk + b"\r\n")
+            line = rewrite(line)
+            self.wfile.write(f"{len(line):X}\r\n".encode() + line + b"\r\n")
             self.wfile.flush()
         self.wfile.write(b"0\r\n\r\n")
-        conn.close()
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -422,7 +499,11 @@ def watch_faults(kube, node_name):
 
 
 def main():
-    args = build_parser().parse_args(normalize_argv(sys.argv[1:]))
+    args, unknown = build_parser().parse_known_args(normalize_argv(sys.argv[1:]))
+    if unknown:
+        if not unknown[0].startswith("-"):
+            build_parser().error(f"unrecognized arguments: {' '.join(unknown)}")
+        log("WARNING", f"vllm-sim: Argumente ohne Wirkung in der Simulation: {' '.join(unknown)}")
     kube = Kube()
     served, max_len, node_name = simulate(args, kube)
     threading.Thread(target=watch_faults, args=(kube, node_name), daemon=True).start()

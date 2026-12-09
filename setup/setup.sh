@@ -13,6 +13,16 @@ BUILD_BASE=python:3.12-slim
 MODEL_FILE=models/Qwen3-0.6B-Q8_0.gguf
 MODEL_URL=https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf
 
+# Images nur auf die Worker laden, die Control-Plane braucht nur gpu-operator-sim
+load() {
+  local out nodes="$CLUSTER-worker,$CLUSTER-worker2,$CLUSTER-worker3"
+  [ "$1" = "$SIM_IMAGE" ] && nodes="$nodes,$CLUSTER-control-plane"
+  if ! out=$(kind load docker-image --name "$CLUSTER" --nodes "$nodes" "$1" 2>&1); then
+    echo "$out" >&2; exit 1
+  fi
+  echo "geladen: $1"
+}
+
 images() { grep -v '^#' setup/images.txt | tr -d '\r' | sed '/^[[:space:]]*$/d'; }
 
 for bin in docker kind kubectl; do
@@ -44,22 +54,26 @@ kubectl config use-context "kind-$CLUSTER" >/dev/null
 # Simulationsschicht: vllm-sim und gpu-operator-sim (ein Image). Der Operator meldet die
 # simulierten GPUs an den Nodes an und setzt die Taints, wie GPU-Operator/Device-Plugin.
 docker build -q -t "$SIM_IMAGE" sim/ >/dev/null
-kind load docker-image --name "$CLUSTER" "$SIM_IMAGE" >/dev/null
-echo "geladen: $SIM_IMAGE"
+load "$SIM_IMAGE"
 kubectl apply -f setup/simulation.yaml >/dev/null
 kubectl -n gpu-operator rollout restart deploy/gpu-operator-sim >/dev/null
 kubectl -n gpu-operator rollout status deploy/gpu-operator-sim --timeout=120s >/dev/null
+n=0
 for _ in $(seq 1 60); do
   n=$(kubectl get nodes -l node-role/gpu=true -o jsonpath='{range .items[*]}{.status.allocatable.nvidia\.com/gpu}{"\n"}{end}' | grep -c '^[1-9]' || true)
   [ "$n" -ge 2 ] && break
   sleep 1
 done
+if [ "$n" -lt 2 ]; then
+  echo "GPUs nach 60s nicht an den Nodes, Logs von gpu-operator-sim:" >&2
+  kubectl -n gpu-operator logs deploy/gpu-operator-sim --tail=20 >&2
+  exit 1
+fi
 
 # Vorab gezogene Images ins Cluster laden, damit am Tag kein Registry-Zugriff nötig ist.
 for img in $(images); do
   if docker image inspect "$img" >/dev/null 2>&1; then
-    kind load docker-image --name "$CLUSTER" "$img" >/dev/null
-    echo "geladen: $img"
+    load "$img"
   else
     echo "nicht lokal vorhanden, wird bei Bedarf gezogen: $img"
   fi
