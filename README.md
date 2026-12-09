@@ -64,12 +64,17 @@ wir etwas selbst bauen müssen.
 Für deine Probearbeit läuft auf diesem Laptop ein eigener, lokaler Kubernetes-Cluster mit kind
 (Kubernetes in Docker). Seine Nodes sind Docker-Container, für dich verhält er sich aber wie jeder
 andere Cluster: Du arbeitest mit `kubectl`, Helm, Deployments und Services wie gewohnt. Der Cluster
-hat einen Node für allgemeine Dienste und zwei GPU-Nodes der Agentur mit je vier RTX PRO 6000. Da
-der Laptop keine echten Grafikkarten hat, sind diese simuliert: Ein kleiner Dienst übernimmt die
-Rolle des GPU Operators und meldet die Karten an, und das Image `probearbeit/vllm-sim` verhält sich
-beim Start wie vLLM, mit derselben Speicherrechnung und denselben Fehlermeldungen. Seine Antworten
-holt es sich von einem echten Modell, das du ihm nennst. Das Wunschmodell der Agentur liegt als
-GGUF-Datei bereit und läuft auch ohne Grafikkarte auf der CPU. Womit du es betreibst, entscheidest
+hat einen Node für allgemeine Dienste und zwei GPU-Nodes der Agentur mit je vier RTX PRO 6000.
+
+Der Laptop hat natürlich keine echten Grafikkarten, und ein großes Modell würde auf ihm auch nicht
+laufen. Deshalb sind die GPU-Nodes simuliert: Ein kleiner Dienst übernimmt die Rolle des GPU
+Operators und meldet die Karten an, und das Image `probearbeit/vllm-sim` verhält sich beim Start wie
+vLLM, mit derselben Speicherrechnung und denselben Fehlermeldungen. Ob ein großes Modell auf die
+Karten passt, wie viel Kontext übrig bleibt und wann es scheitert, erfährst du also wie auf echter
+Hardware. Nur die Antworten selbst kommen von einem kleinen Modell, das du auf der CPU betreibst.
+Dafür nimmst du das Wunschmodell der Agentur, Qwen3.5-2B, das als GGUF-Datei bereitliegt. Es ist
+heute also zweierlei: das Modell für die einfachen Assistenten der Agentur und der Stellvertreter,
+der für jedes große Modell auf den simulierten Karten antwortet. Womit du es betreibst, entscheidest
 du. Alles läuft lokal auf diesem Laptop, Internet hast du. Auf unsere internen Cluster und Systeme
 hast du keinen Zugriff und brauchst ihn auch nicht. Die einzige Verbindung zu uns ist die
 öffentliche API des mittwald AI-Hostings unter `https://llm.aihosting.mittwald.de/v1`, so wie sie
