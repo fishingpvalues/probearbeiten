@@ -16,7 +16,8 @@ und deinen technischen Ansatz zu zeigen, und am Ende ein gutes Gespräch zwische
 
 ## Was erwarten wir von dir?
 
-Am Ende der Probearbeit stellst du uns deine Lösung vor. Wie du das machst, ist dir überlassen.
+Am Ende der Probearbeit, um **[UHRZEIT] Uhr**, stellst du uns deine Lösung vor. Bis dahin teilst du
+dir die Zeit selbst ein. Wie du die Vorstellung gestaltest, ist dir überlassen.
 Du kannst uns dein Terminal zeigen, eine Skizze oder ein paar Folien, aber denk daran: Wir wollen
 dich kennenlernen und nicht nur deine Folien. Wir freuen uns, wenn du dabei auch erzählst, wie du
 vorgegangen bist, was nicht auf Anhieb geklappt hat und was du als Nächstes tun würdest.
@@ -40,18 +41,22 @@ Alle Anwendungen der Agentur sollen künftig über einen zentralen, OpenAI-kompa
 gehen. Jedes Team und jede Anwendung bekommt dort eigene Zugangsdaten mit eigenen Grenzen, und die
 Agentur möchte jederzeit sehen können, wer wie viel nutzt. Für ihre internen Assistenten hat sie
 sich bereits ein Modell ausgesucht, das sie gern auf der eigenen Plattform betreiben würde:
-[Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B). Daneben möchte sie größere Modelle aus dem
+[Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B). Daneben möchte sie Modelle aus dem
 mittwald AI-Hosting nutzen, und zwar über denselben Endpunkt, damit ihre Anwendungen das Modell
 wechseln können, ohne dass jemand Code anfassen muss. Mittelfristig würde sie gern Fragen auf Basis
 eigener Dokumente beantworten lassen und ein Dashboard haben, das Nutzung und Antwortzeiten zeigt.
-Für den Ausbau hat die Agentur außerdem zwei GPU-Nodes gebucht und möchte wissen, welche Modelle
-darauf sinnvoll laufen und wie viele Nutzer*innen sie damit bedienen kann.
+Für den Ausbau hat die Agentur außerdem zwei GPU-Nodes mit je vier Karten gebucht. Das kleine
+Wunschmodell reicht für einfache Assistenten, die Teams wollen aber mehr: Code-Reviews,
+Zusammenfassungen langer Kundendokumente und Agenten, die selbstständig Werkzeuge aufrufen. Die
+Eingaben sind dabei oft bis zu 32.000 Tokens lang, und zu Spitzenzeiten arbeiten etwa 25 Personen
+gleichzeitig. Die Agentur möchte wissen, welche Modelle sie dafür auf ihren GPU-Nodes betreiben
+sollte und ob die gebuchte Hardware reicht.
 
 ## Technischer Rahmen
 
 Unsere AI-Hosting-Plattform läuft auf Kubernetes. Die GPU-Nodes sind mit je acht NVIDIA RTX PRO
 6000 Blackwell mit 96 GB Speicher ausgestattet und werden vom NVIDIA GPU Operator verwaltet. Die
-Modelle betreiben wir mit vLLM und stellen sie über OpenAI-kompatible APIs bereit. Für Monitoring
+Modelle stellen wir über OpenAI-kompatible APIs bereit. Für Monitoring
 nutzen wir Prometheus und Grafana, entwickelt wird bei uns vor allem in Python und Go. Bei der Wahl
 der Werkzeuge schauen wir zuerst, was sich in der Open-Source-Welt bewährt hat, und erst dann, ob
 wir etwas selbst bauen müssen.
@@ -85,8 +90,8 @@ AI-Hosting. Alles Weitere priorisierst du selbst.
 In deiner Vorstellung möchten wir verstehen, wie du die Aufgabe angegangen bist und welche
 Architektur du gewählt hast, und warum du dich für genau diese Bausteine entschieden hast. Erzähl
 uns, wie die Agentur mit deiner Lösung ihre Teams, Zugänge und Kosten im Griff behält und wie die
-Plattform auf den beiden GPU-Nodes aussehen würde: welche Modelle du dort betreiben würdest, wie du
-sie auf die Karten verteilst und für wie viele Nutzer*innen das reicht. Alles, was dir darüber
+Plattform auf den beiden GPU-Nodes aussehen würde: welche Modelle du der Agentur für ihre
+Anforderungen empfiehlst, wie du sie auf die Karten verteilst und ob die Hardware dafür reicht. Alles, was dir darüber
 hinaus wichtig erscheint, um deinen Ansatz zu verstehen, ist ebenso willkommen, auch ein Konzept,
 wie die Agentur ihre Mitarbeitenden auf die neue Plattform mitnimmt.
 
