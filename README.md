@@ -65,9 +65,11 @@ Rolle des GPU Operators und meldet die Karten an, und das Image `probearbeit/vll
 beim Start wie vLLM, mit derselben Speicherrechnung und denselben Fehlermeldungen. Seine Antworten
 holt es sich von einem echten Modell, das du ihm nennst. Das Wunschmodell der Agentur liegt als
 GGUF-Datei bereit und läuft auch ohne Grafikkarte auf der CPU. Womit du es betreibst, entscheidest
-du. Auf unsere eigenen Cluster hast du keinen Zugriff und brauchst ihn auch nicht, Internet hast du.
-Für das mittwald AI-Hosting bekommst du von uns einen API-Key, der nur heute gilt. Er gehört nicht
-ins Repository und nicht im Klartext in ein Manifest, und bitte schick darüber keine
+du. Alles läuft lokal auf diesem Laptop, Internet hast du. Auf unsere internen Cluster und Systeme
+hast du keinen Zugriff und brauchst ihn auch nicht. Die einzige Verbindung zu uns ist die
+öffentliche API des mittwald AI-Hostings unter `https://llm.aihosting.mittwald.de/v1`, so wie sie
+jede Kundin nutzt. Dafür bekommst du von uns einen API-Key, der nur heute gilt. Er gehört nicht ins
+Repository und nicht im Klartext in ein Manifest, und bitte schick darüber keine
 personenbezogenen Daten.
 
 Wie du den Cluster startest und was die Simulation genau kann, steht in
