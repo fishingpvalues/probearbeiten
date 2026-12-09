@@ -1,71 +1,97 @@
 # Probearbeit: AI Platform Engineer bei mittwald
 
-Schön, dass du da bist!
+Liebe Bewerberin, lieber Bewerber,
+
+schön, dass du heute bei uns bist und dir die Zeit für deine Probearbeit nimmst!
+
+## Warum stellen wir dir diese Aufgabe?
+
+Die Probearbeit hilft uns, ein umfassenderes Bild von deinen Fähigkeiten zu bekommen, von deiner
+Art zu denken und davon, wie du an ein reales Problem herangehst. Sie ergänzt das Gespräch, indem
+sie dir die Möglichkeit gibt, deine Stärken praktisch und auf deine eigene Art zu zeigen. Wir
+möchten dabei offen damit umgehen, was uns wichtig ist: Uns interessiert nicht, ob du eine
+bestimmte Lösung findest, sondern wie du dich in einer fremden Umgebung zurechtfindest, welche
+Entscheidungen du triffst und wie du sie begründest. Die Aufgabe soll dir Raum geben, deine Ideen
+und deinen technischen Ansatz zu zeigen, und am Ende ein gutes Gespräch zwischen uns anstoßen.
+
+## Was erwarten wir von dir?
+
+Am Ende der Probearbeit stellst du uns deine Lösung vor. Wie du das machst, ist dir überlassen.
+Du kannst uns dein Terminal zeigen, eine Skizze oder ein paar Folien, aber denk daran: Wir wollen
+dich kennenlernen und nicht nur deine Folien. Wir freuen uns, wenn du dabei auch erzählst, wie du
+vorgegangen bist, was nicht auf Anhieb geklappt hat und was du als Nächstes tun würdest.
+
+## Problembeschreibung
+
+Künstliche Intelligenz ist in den letzten Jahren für viele Unternehmen vom Experiment zum
+Werkzeug im Alltag geworden. Gleichzeitig wollen immer mehr von ihnen nicht mehr bei großen
+Anbietern im Ausland abhängig sein, sondern ihre Modelle souverän und datenschutzkonform in
+Deutschland betreiben. Genau dafür gibt es das AI-Hosting von mittwald: Entwickler*innen,
+Agenturen und Freelancer nutzen darüber Open-Source-Modelle auf unseren GPU-Clustern, entweder
+gemeinsam mit anderen Kund*innen oder auf eigener, dedizierter Hardware.
+
+Eine Digitalagentur mit rund 60 Mitarbeitenden ist auf uns zugekommen. Die Agentur nutzt KI schon
+heute, aber ohne Plan: Jedes Team hat eigene Zugänge zu verschiedenen Anbietern, API-Keys werden im
+Chat weitergegeben, niemand weiß, was das alles kostet, und Kundendaten verlassen regelmäßig die EU.
+Das soll sich ändern. Die Agentur möchte Dedicated-Kundin bei uns werden und eine eigene
+KI-Plattform bekommen, die ihre Teams und Anwendungen gemeinsam nutzen.
+
+Alle Anwendungen der Agentur sollen künftig über einen zentralen, OpenAI-kompatiblen Endpunkt
+gehen. Jedes Team und jede Anwendung bekommt dort eigene Zugangsdaten mit eigenen Grenzen, und die
+Agentur möchte jederzeit sehen können, wer wie viel nutzt. Für ihre internen Assistenten hat sie
+sich bereits ein Modell ausgesucht, das sie gern auf der eigenen Plattform betreiben würde:
+[Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B). Daneben möchte sie größere Modelle aus dem
+mittwald AI-Hosting nutzen, und zwar über denselben Endpunkt, damit ihre Anwendungen das Modell
+wechseln können, ohne dass jemand Code anfassen muss. Mittelfristig würde sie gern Fragen auf Basis
+eigener Dokumente beantworten lassen und ein Dashboard haben, das Nutzung und Antwortzeiten zeigt.
+Für den Ausbau hat die Agentur außerdem zwei GPU-Nodes gebucht und möchte wissen, welche Modelle
+darauf sinnvoll laufen und wie viele Nutzer*innen sie damit bedienen kann.
+
+## Technischer Rahmen
+
+Unsere AI-Hosting-Plattform läuft auf Kubernetes. Die GPU-Nodes sind mit je acht NVIDIA RTX PRO
+6000 Blackwell mit 96 GB Speicher ausgestattet und werden vom NVIDIA GPU Operator verwaltet. Die
+Modelle betreiben wir mit vLLM und stellen sie über OpenAI-kompatible APIs bereit. Für Monitoring
+nutzen wir Prometheus und Grafana, entwickelt wird bei uns vor allem in Python und Go. Bei der Wahl
+der Werkzeuge schauen wir zuerst, was sich in der Open-Source-Welt bewährt hat, und erst dann, ob
+wir etwas selbst bauen müssen.
+
+Für deine Probearbeit läuft auf diesem Laptop ein eigener, lokaler Kubernetes-Cluster mit kind
+(Kubernetes in Docker). Seine Nodes sind Docker-Container, für dich verhält er sich aber wie jeder
+andere Cluster: Du arbeitest mit `kubectl`, Helm, Deployments und Services wie gewohnt. Der Cluster
+hat einen Node für allgemeine Dienste und zwei GPU-Nodes der Agentur mit je vier RTX PRO 6000. Da
+der Laptop keine echten Grafikkarten hat, sind diese simuliert: Ein kleiner Dienst übernimmt die
+Rolle des GPU Operators und meldet die Karten an, und das Image `probearbeit/vllm-sim` verhält sich
+beim Start wie vLLM, mit derselben Speicherrechnung und denselben Fehlermeldungen. Seine Antworten
+holt es sich von einem echten Modell, das du ihm nennst. Das Wunschmodell der Agentur liegt als
+GGUF-Datei bereit und läuft auch ohne Grafikkarte auf der CPU. Womit du es betreibst, entscheidest
+du. Auf unsere eigenen Cluster hast du keinen Zugriff und brauchst ihn auch nicht, Internet hast du.
+Für das mittwald AI-Hosting bekommst du von uns einen API-Key, der nur heute gilt. Er gehört nicht
+ins Repository und nicht im Klartext in ein Manifest, und bitte schick darüber keine
+personenbezogenen Daten.
+
+Wie du den Cluster startest und was die Simulation genau kann, steht in
+[`setup/README.md`](setup/README.md) und [`sim/README.md`](sim/README.md).
 
 ## Die Aufgabe
 
-Eine Agentur möchte Open-Source-LLMs über eine OpenAI-kompatible API nutzen. Sie braucht stabile
-Antwortzeiten, auch wenn mehrere Leute gleichzeitig arbeiten, und eine Ausweichlösung, falls ein
-Modell ausfällt. Baue dafür in deinem lokalen Kubernetes-Cluster eine kleine Plattform und finde
-heraus, was sie leistet.
+Baue die Plattform der Agentur in deinem lokalen Cluster so weit auf, wie du kommst, und stell sie
+uns anschließend vor. Mindestens sollte das Wunschmodell der Agentur über einen zentralen Endpunkt
+mit eigenem API-Key erreichbar sein und über denselben Endpunkt auch ein Modell aus dem mittwald
+AI-Hosting. Alles Weitere priorisierst du selbst.
 
-Was uns interessiert:
+In deiner Vorstellung möchten wir verstehen, wie du die Aufgabe angegangen bist und welche
+Architektur du gewählt hast, und warum du dich für genau diese Bausteine entschieden hast. Erzähl
+uns, wie die Agentur mit deiner Lösung ihre Teams, Zugänge und Kosten im Griff behält und wie die
+Plattform auf den beiden GPU-Nodes aussehen würde: welche Modelle du dort betreiben würdest, wie du
+sie auf die Karten verteilst und für wie viele Nutzer*innen das reicht. Alles, was dir darüber
+hinaus wichtig erscheint, um deinen Ansatz zu verstehen, ist ebenso willkommen, auch ein Konzept,
+wie die Agentur ihre Mitarbeitenden auf die neue Plattform mitnimmt.
 
-- **Modell im Cluster:** ein LLM, das im Cluster läuft und über eine OpenAI-kompatible API
-  erreichbar ist, zum Beispiel mit llama.cpp.
-- **Gateway:** ein Proxy davor, der ein lokales Modell und ein Modell aus unserer öffentlichen API
-  unter eigenen Namen anbietet und bei einem Ausfall ausweicht, zum Beispiel mit LiteLLM.
-- **Messen:** Wie entwickeln sich Time to First Token und Durchsatz bei mehreren parallelen
-  Nutzern? Was passiert, wenn jemand nebenbei einen sehr langen Prompt schickt?
-- **GPU-Planung:** Die Agentur möchte `Qwen/Qwen3-32B` (laut Doku mit
-  `--tensor-parallel-size 2`) und zweimal `Qwen/Qwen3-8B` auf den beiden GPU-Nodes betreiben.
-  Geht das? Und reicht eine 48-GB-Karte für `Qwen/Qwen3-32B` mit 32k Kontext und rund 20
-  gleichzeitigen Nutzern?
+Deine Ergebnisse legst du im Ordner `arbeit/` ab.
 
-Wie du vorgehst, welche Werkzeuge du nimmst und womit du anfängst, entscheidest du. Du musst nicht
-alles schaffen. Eine gut begründete Teillösung ist uns lieber als eine vollständige, die du nicht
-erklären kannst. Nutze alles, was du sonst auch nutzt, KI-Assistenten eingeschlossen, und frag uns
-jederzeit.
+Wir als Team nutzen KI in jeder Form, solange wir verstehen, was dabei passiert. Als zukünftiges
+Teammitglied ermutigen wir dich, das genauso zu halten. Und wenn du Fragen hast, sind wir jederzeit
+für dich da.
 
-## Umgebung
-
-Alles läuft lokal auf diesem Laptop in einem [kind](https://kind.sigs.k8s.io/)-Cluster. Auf unsere
-Cluster hast du keinen Zugriff, und du brauchst ihn auch nicht. Internet hast du.
-
-```bash
-./setup/setup.sh        # macOS, Linux, WSL, Git Bash
-.\setup\setup.ps1       # PowerShell
-```
-
-Das Setup kannst du jederzeit erneut laufen lassen. `teardown` löscht den Cluster.
-
-| Node | Rolle | Labels |
-|---|---|---|
-| `probearbeit-worker` | CPU | `node-role/cpu=true` |
-| `probearbeit-worker2`, `probearbeit-worker3` | je 1x `nvidia.com/gpu`, 48 GB, simuliert | `node-role/gpu=true`, `nvidia.com/gpu.product`, `nvidia.com/gpu.memory` |
-
-Echte GPUs gibt es hier nicht. Damit sich der Cluster trotzdem wie ein GPU-Cluster verhält, laufen
-zwei Simulationen mit (Quellcode unter `sim/`):
-
-- **`gpu-operator-sim`** meldet `nvidia.com/gpu` an den GPU-Nodes an und setzt den Taint
-  `nvidia.com/gpu=present:NoSchedule`, so wie GPU-Operator und Device-Plugin auf echter Hardware.
-- **`probearbeit/vllm-sim:0.1`** verhält sich beim Start wie `vllm serve`: gleiche Argumente,
-  gleiche Speicherrechnung für Gewichte und KV-Cache, gleiche Fehlermeldungen. Läuft der Start
-  durch, leitet es Requests an `SIM_BACKEND_URL` weiter (Basis-URL ohne `/v1`), zum Beispiel an
-  dein lokales Modell. Es kennt `Qwen/Qwen3-0.6B`, `Qwen/Qwen3-8B`, `Qwen/Qwen3-32B`,
-  `Qwen/Qwen3-30B-A3B`, `Qwen/Qwen3-235B-A22B` und `meta-llama/Llama-3.1-8B-Instruct`, jeweils
-  auch mit `-FP8`, `-AWQ` und `-GPTQ-Int4`.
-
-Außerdem bereit:
-
-- `Qwen3-0.6B-Q8_0.gguf` unter `/models` auf jedem Worker
-- Images im Cluster: `ghcr.io/ggml-org/llama.cpp:server-b13119`, `ghcr.io/berriai/litellm:v1.113.0`,
-  `curlimages/curl:8.11.1`, andere kannst du aus dem Internet ziehen
-- unsere öffentliche AI-Hosting-API unter `https://llm.aihosting.mittwald.de/v1`. Den API-Key
-  bekommst du von uns. Er gilt nur heute und gehört nicht ins Repo, in kein Image und in kein
-  Manifest im Klartext. Bitte schick darüber keine personenbezogenen Daten.
-
-## Zum Schluss
-
-Leg deine Ergebnisse unter `arbeit/` ab. Danach zeigst du uns, was du gebaut und herausgefunden
-hast, wie du vorgegangen bist und was du als Nächstes machen würdest. Folien brauchst du nicht.
+Viel Erfolg!

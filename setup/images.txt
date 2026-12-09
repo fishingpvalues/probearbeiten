@@ -1,5 +1,2 @@
 # Images, die setup.sh per `kind load` ins Cluster lädt (vorher mit --vorbereiten gezogen).
-# Feste Versionen, damit Flags und Defaults am Tag dieselben sind wie beim Vorbereiten.
-ghcr.io/ggml-org/llama.cpp:server-b13119
-ghcr.io/berriai/litellm:v1.113.0
 curlimages/curl:8.11.1

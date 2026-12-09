@@ -2,10 +2,10 @@
 """gpu-operator-sim: spielt im Übungscluster das, was GPU-Operator und Device-Plugin auf echten
 Nodes tun.
 
-Für jeden Node mit Label `node-role/gpu=true`:
-  - meldet `nvidia.com/gpu` als Kapazität (Anzahl aus Label `sim.probearbeit/gpu-count`, Default 1)
-  - setzt den Taint `nvidia.com/gpu=present:NoSchedule`
-  - meldet eine Karte als defekt ab, wenn `sim.probearbeit/gpu-fault` gesetzt ist (Kapazität 0),
+Für jeden Node mit Label `nvidia.com/gpu.present=true`:
+  - meldet `nvidia.com/gpu` als Kapazität (Anzahl aus Label `nvidia.com/gpu.count`,
+    überschreibbar mit `sim.probearbeit/gpu-count`)
+  - meldet alle Karten als defekt ab, wenn `sim.probearbeit/gpu-fault` gesetzt ist (Kapazität 0),
     so wie das Device-Plugin bei einem Xid-Fehler die Karte als unhealthy meldet
 
 Nur Standardbibliothek.
@@ -20,7 +20,6 @@ from datetime import datetime
 SA = "/var/run/secrets/kubernetes.io/serviceaccount"
 BASE = f"https://{os.environ['KUBERNETES_SERVICE_HOST']}:{os.environ.get('KUBERNETES_SERVICE_PORT', '443')}"
 CTX = ssl.create_default_context(cafile=f"{SA}/ca.crt")
-TAINT = {"key": "nvidia.com/gpu", "value": "present", "effect": "NoSchedule"}
 INTERVAL = float(os.environ.get("SYNC_INTERVAL", "3"))
 
 
@@ -42,7 +41,7 @@ def desired_gpus(labels):
     if labels.get("sim.probearbeit/gpu-fault"):
         return 0
     try:
-        return int(labels.get("sim.probearbeit/gpu-count", "1"))
+        return int(labels.get("sim.probearbeit/gpu-count") or labels.get("nvidia.com/gpu.count") or "1")
     except ValueError:
         return 1
 
@@ -59,18 +58,13 @@ def sync(node):
         reason = f" (Xid {labels['sim.probearbeit/gpu-fault']}, Karte unhealthy)" if want == 0 else ""
         log(f"{name}: nvidia.com/gpu {have} auf {want}{reason}")
 
-    taints = node["spec"].get("taints") or []
-    if not any(t.get("key") == TAINT["key"] and t.get("effect") == TAINT["effect"] for t in taints):
-        api("PATCH", f"/api/v1/nodes/{name}", {"spec": {"taints": taints + [TAINT]}},
-            "application/strategic-merge-patch+json")
-        log(f"{name}: Taint {TAINT['key']}={TAINT['value']}:{TAINT['effect']} gesetzt")
 
 
 def main():
     log("gpu-operator-sim gestartet")
     while True:
         try:
-            for node in api("GET", "/api/v1/nodes?labelSelector=node-role%2Fgpu%3Dtrue")["items"]:
+            for node in api("GET", "/api/v1/nodes?labelSelector=nvidia.com%2Fgpu.present%3Dtrue")["items"]:
                 sync(node)
         except Exception as e:  # noqa: BLE001
             log(f"Fehler: {e}")

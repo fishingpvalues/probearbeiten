@@ -1,33 +1,33 @@
-# Lokaler Übungscluster: 1 Control-Plane, 1 CPU-Worker, 2 simulierte GPU-Worker.
-# Die Labels stehen hier. Die Ressource nvidia.com/gpu und den Taint setzt gpu-operator-sim
-# (sim/gpu_operator_sim.py). Gerechnet wird auf der CPU des Rechners.
-# nvidia.com/gpu.memory in MiB, wie nvidia-smi es bei einer 48-GB-Karte (z. B. L40S) meldet.
+# Lokaler Übungscluster: 1 Control-Plane, 1 CPU-Worker, 2 GPU-Worker mit je 4 simulierten Karten.
+# Die Labels entsprechen dem, was GPU Feature Discovery auf echter Hardware setzt. Die Ressource
+# nvidia.com/gpu meldet gpu-operator-sim (sim/gpu_operator_sim.py) an. Gerechnet wird auf der CPU.
+# nvidia.com/gpu.memory in MiB, wie nvidia-smi es bei einer RTX PRO 6000 Blackwell (96 GB) meldet.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: probearbeit
 nodes:
   - role: control-plane
   - role: worker
-    labels:
-      node-role/cpu: "true"
     extraMounts:
       - hostPath: ./models
         containerPath: /models
         readOnly: true
   - role: worker
     labels:
-      node-role/gpu: "true"
-      nvidia.com/gpu.product: SIM-GPU-48GB
-      nvidia.com/gpu.memory: "46068"
+      nvidia.com/gpu.present: "true"
+      nvidia.com/gpu.product: NVIDIA-RTX-PRO-6000-Blackwell-Server-Edition
+      nvidia.com/gpu.memory: "97887"
+      nvidia.com/gpu.count: "4"
     extraMounts:
       - hostPath: ./models
         containerPath: /models
         readOnly: true
   - role: worker
     labels:
-      node-role/gpu: "true"
-      nvidia.com/gpu.product: SIM-GPU-48GB
-      nvidia.com/gpu.memory: "46068"
+      nvidia.com/gpu.present: "true"
+      nvidia.com/gpu.product: NVIDIA-RTX-PRO-6000-Blackwell-Server-Edition
+      nvidia.com/gpu.memory: "97887"
+      nvidia.com/gpu.count: "4"
     extraMounts:
       - hostPath: ./models
         containerPath: /models

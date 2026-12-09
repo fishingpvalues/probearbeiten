@@ -10,8 +10,8 @@ cd "$(dirname "$0")/.."   # Repo-Wurzel
 CLUSTER=probearbeit
 SIM_IMAGE=probearbeit/vllm-sim:0.1
 BUILD_BASE=python:3.12-slim
-MODEL_FILE=models/Qwen3-0.6B-Q8_0.gguf
-MODEL_URL=https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf
+MODEL_FILE=models/Qwen3.5-2B-Q4_K_M.gguf
+MODEL_URL=https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf
 
 # Images nur auf die Worker laden, die Control-Plane braucht nur gpu-operator-sim
 load() {
@@ -52,7 +52,7 @@ fi
 kubectl config use-context "kind-$CLUSTER" >/dev/null
 
 # Simulationsschicht: vllm-sim und gpu-operator-sim (ein Image). Der Operator meldet die
-# simulierten GPUs an den Nodes an und setzt die Taints, wie GPU-Operator/Device-Plugin.
+# simulierten GPUs an den Nodes an, wie GPU-Operator/Device-Plugin.
 docker build -q -t "$SIM_IMAGE" sim/ >/dev/null
 load "$SIM_IMAGE"
 kubectl apply -f setup/simulation.yaml >/dev/null
@@ -60,7 +60,7 @@ kubectl -n gpu-operator rollout restart deploy/gpu-operator-sim >/dev/null
 kubectl -n gpu-operator rollout status deploy/gpu-operator-sim --timeout=120s >/dev/null
 n=0
 for _ in $(seq 1 60); do
-  n=$(kubectl get nodes -l node-role/gpu=true -o jsonpath='{range .items[*]}{.status.allocatable.nvidia\.com/gpu}{"\n"}{end}' | grep -c '^[1-9]' || true)
+  n=$(kubectl get nodes -l nvidia.com/gpu.present=true -o jsonpath='{range .items[*]}{.status.allocatable.nvidia\.com/gpu}{"\n"}{end}' | grep -c '^[1-9]' || true)
   [ "$n" -ge 2 ] && break
   sleep 1
 done

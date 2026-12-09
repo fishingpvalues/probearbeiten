@@ -3,7 +3,7 @@
 
 Rechnet beim Start wie vLLM aus, ob Gewichte und KV-Cache in den (simulierten) GPU-Speicher
 passen, und bricht mit den gleichen Fehlermeldungen ab wie vLLM. Läuft der Start durch, leitet
-der Dienst OpenAI-Requests an SIM_BACKEND_URL weiter (z. B. euren llama.cpp-Service).
+der Dienst OpenAI-Requests an SIM_BACKEND_URL weiter (z. B. an ein lokal laufendes Modell).
 
 Was simuliert wird:
   - sichtbare GPUs: Limit `nvidia.com/gpu` des Containers, oder NVIDIA_VISIBLE_DEVICES auf GPU-Node
@@ -41,6 +41,10 @@ MODELS = {
     "Qwen/Qwen3-32B": dict(params=32.8e9, layers=64, kv_heads=8, head_dim=128, hidden=5120, vocab=151936, tied=False, max_pos=40960),
     "Qwen/Qwen3-30B-A3B": dict(params=30.5e9, layers=48, kv_heads=4, head_dim=128, hidden=2048, vocab=151936, tied=False, max_pos=40960),
     "Qwen/Qwen3-235B-A22B": dict(params=235e9, layers=94, kv_heads=4, head_dim=128, hidden=4096, vocab=151936, tied=False, max_pos=40960),
+    # Qwen3.5: hybride Attention, nur jede 4. Schicht hat KV-Cache (attn_layers)
+    "Qwen/Qwen3.5-2B": dict(params=2.274e9, layers=24, attn_layers=6, kv_heads=2, head_dim=256, hidden=2048, vocab=248320, tied=True, max_pos=262144),
+    "Qwen/Qwen3.5-35B-A3B": dict(params=35.95e9, layers=40, attn_layers=10, kv_heads=2, head_dim=256, hidden=2048, vocab=248320, tied=False, max_pos=262144),
+    "Qwen/Qwen3.5-122B-A10B": dict(params=125.09e9, layers=48, attn_layers=12, kv_heads=2, head_dim=256, hidden=3072, vocab=248320, tied=False, max_pos=262144),
     "meta-llama/Llama-3.1-8B-Instruct": dict(params=8.03e9, layers=32, kv_heads=8, head_dim=128, hidden=4096, vocab=128256, tied=False, max_pos=131072),
 }
 QUANT_SUFFIX = {"-FP8": "fp8", "-AWQ": "awq", "-GPTQ-Int4": "gptq"}
@@ -96,44 +100,84 @@ def parse_quantity(q):
         return 0
 
 
+def gpu_limit(c):
+    return parse_quantity((c.get("resources", {}).get("limits") or {}).get("nvidia.com/gpu"))
+
+
+def shared_devices(c, node_gpus):
+    """Karten, die ein Container ohne GPU-Limit über NVIDIA_VISIBLE_DEVICES sieht."""
+    env = {e["name"]: e.get("value") for e in c.get("env", []) or []}
+    val = (env.get("NVIDIA_VISIBLE_DEVICES") or "").strip()
+    if val in ("", "void", "none") or node_gpus == 0:
+        return []
+    if val == "all":
+        return list(range(node_gpus))
+    try:
+        return [int(x) for x in val.split(",") if int(x) < node_gpus]
+    except ValueError:
+        return []
+
+
 def gpu_view(kube, util_of_args, only_earlier=True):
-    """Liefert (sichtbare GPUs, GPU-Speicher GiB, belegt GiB durch andere, node, pod)."""
+    """Liefert (sichtbare GPUs, GPU-Speicher je Karte GiB, belegt GiB auf meiner vollsten Karte, node, pod).
+
+    Modell der Zuteilung auf einem Node mit N Karten:
+      - Pods mit Limit `nvidia.com/gpu: k` bekommen k Karten exklusiv, vergeben von der höchsten
+        Nummer abwärts in Startreihenfolge (wie ein Device-Plugin, nur deterministisch).
+      - Pods ohne Limit, aber mit NVIDIA_VISIBLE_DEVICES, sehen die genannten Karten (`all` = alle),
+        ohne dass der Scheduler davon weiß. vLLM nutzt davon die ersten tensor-parallel-size Karten.
+      - Speicher zählt pro Karte. Überschneiden sich Pods auf einer Karte, wird es eng.
+    """
     if not kube.ok:
         fail("RuntimeError", "vllm-sim braucht Zugriff auf die Kubernetes-API (ServiceAccount fehlt?)")
     pod_name = os.environ.get("HOSTNAME")
     try:
         pod = kube.get(f"/api/v1/namespaces/{kube.namespace}/pods/{pod_name}")
         node = kube.get(f"/api/v1/nodes/{pod['spec']['nodeName']}")
+        others = kube.get(f"/api/v1/pods?fieldSelector=spec.nodeName={node['metadata']['name']}")
     except Exception as e:  # noqa: BLE001
         fail("RuntimeError", f"Kubernetes-API nicht lesbar ({e}). setup/simulation.yaml angewendet?")
 
     labels = node["metadata"].get("labels", {})
     gpu_mem_gib = parse_quantity(labels.get("nvidia.com/gpu.memory")) / 1024
     node_gpus = parse_quantity(node["status"].get("capacity", {}).get("nvidia.com/gpu"))
+    order = lambda p: (p["metadata"]["creationTimestamp"], p["metadata"]["name"])  # noqa: E731
+
+    # Pods, die GPUs halten: laufende Sim-Pods (mit Speicherbedarf) und alle Pods mit GPU-Limit
+    holders = []
+    for p in others.get("items", []):
+        if p["metadata"].get("deletionTimestamp") or p["status"].get("phase") in ("Succeeded", "Failed"):
+            continue
+        holders.append(p)
+    holders.sort(key=order)
+
+    # exklusive Zuteilung von oben nach unten
+    alloc, nxt = {}, node_gpus - 1
+    for p in holders:
+        k = sum(gpu_limit(c) for c in p["spec"]["containers"])
+        if k > 0:
+            alloc[p["metadata"]["uid"]] = list(range(nxt, nxt - k, -1))
+            nxt -= k
+
+    def devices(p, c, tp):
+        if p["metadata"]["uid"] in alloc:
+            return alloc[p["metadata"]["uid"]][:max(tp, 1)]
+        return shared_devices(c, node_gpus)[:max(tp, 1)]
 
     me = container_of(pod)
-    limit = parse_quantity((me.get("resources", {}).get("limits") or {}).get("nvidia.com/gpu"))
-    env = {e["name"]: e.get("value") for e in me.get("env", []) or []}
-    if limit > 0:
-        visible = limit
-    elif env.get("NVIDIA_VISIBLE_DEVICES") not in (None, "", "void", "none") and node_gpus > 0:
-        # Ohne Device-Plugin-Zuteilung sieht der Container alle Karten des Nodes (echtes Verhalten
-        # der NVIDIA Container Runtime, und ein bekanntes Sicherheitsproblem).
-        visible = node_gpus
+    my_tp = tp_of_args(me.get("args", []) + me.get("command", []))
+    if pod["metadata"]["uid"] in alloc:
+        visible = len(alloc[pod["metadata"]["uid"]])
     else:
-        visible = 0
+        visible = len(shared_devices(me, node_gpus))
+    mine = devices(pod, me, my_tp)
 
-    # Speicher, den andere vllm-sim-Pods auf derselben Karte schon belegen
-    used = 0.0
-    others = kube.get(f"/api/v1/pods?fieldSelector=spec.nodeName={node['metadata']['name']}")
-    for p in others.get("items", []):
+    # Speicher, den andere laufende vllm-sim-Pods auf meinen Karten belegen
+    used = {d: 0.0 for d in mine}
+    for p in holders:
         if p["metadata"]["uid"] == pod["metadata"]["uid"]:
             continue
-        if p["metadata"].get("deletionTimestamp") or p["status"].get("phase") != "Running":
-            continue
-        # nur Pods, die vor uns gestartet sind (bei gleicher Sekunde entscheidet der Name)
-        if only_earlier and (p["metadata"]["creationTimestamp"], p["metadata"]["name"]) > \
-                (pod["metadata"]["creationTimestamp"], pod["metadata"]["name"]):
+        if only_earlier and order(p) > order(pod):
             continue
         c = container_of(p)
         if not c or not is_sim(c):
@@ -141,8 +185,11 @@ def gpu_view(kube, util_of_args, only_earlier=True):
         cst = {s["name"]: s for s in p["status"].get("containerStatuses", [])}
         if "running" not in cst.get(c["name"], {}).get("state", {}):
             continue
-        used += util_of_args(c.get("args", []) + c.get("command", [])) * gpu_mem_gib
-    return visible, gpu_mem_gib, used, node, pod
+        argv = c.get("args", []) + c.get("command", [])
+        for d in devices(p, c, tp_of_args(argv)):
+            if d in used:
+                used[d] += util_of_args(argv) * gpu_mem_gib
+    return visible, gpu_mem_gib, max(used.values(), default=0.0), node, pod
 
 
 def is_sim(c):
@@ -205,6 +252,17 @@ def normalize_argv(argv):
         else:
             out.append(a)
     return out
+
+
+def tp_of_args(argv):
+    argv = normalize_argv(argv)
+    for i, a in enumerate(argv):
+        if a in ("--tensor-parallel-size", "-tp") and i + 1 < len(argv):
+            try:
+                return int(argv[i + 1])
+            except ValueError:
+                pass
+    return 1
 
 
 def util_of_args(argv):
@@ -326,7 +384,9 @@ def simulate(args, kube):
     if not (args.kv_cache_dtype in ("auto", "bfloat16", "float16", "half") or args.kv_cache_dtype.startswith("fp8")):
         fail("ValueError", f"Unknown kv cache dtype: {args.kv_cache_dtype}")
     kv_bytes = 1 if args.kv_cache_dtype.startswith("fp8") else 2
-    per_token = 2 * m["layers"] * m["kv_heads"] * m["head_dim"] * kv_bytes / tp
+    # KV-Heads werden auf die TP-Ränge verteilt, bei tp > kv_heads repliziert
+    heads_per_gpu = m["kv_heads"] / tp if tp <= m["kv_heads"] else 1
+    per_token = 2 * m.get("attn_layers", m["layers"]) * heads_per_gpu * m["head_dim"] * kv_bytes
     kv_tokens = int(kv_gib * GIB / per_token) // 16 * 16
     log("INFO", f"Available KV cache memory: {kv_gib:.2f} GiB")
     log("INFO", f"GPU KV cache size: {kv_tokens:,} tokens")

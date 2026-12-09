@@ -12,8 +12,8 @@ Set-Location (Join-Path $PSScriptRoot '..') -ErrorAction Stop   # Repo-Wurzel
 $Cluster   = 'probearbeit'
 $SimImage  = 'probearbeit/vllm-sim:0.1'
 $BuildBase = 'python:3.12-slim'
-$ModelFile = 'models/Qwen3-0.6B-Q8_0.gguf'
-$ModelUrl  = 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf'
+$ModelFile = 'models/Qwen3.5-2B-Q4_K_M.gguf'
+$ModelUrl  = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf'
 
 # Bewusst ohne param()-Block: so landen Flags wie -o unverändert in $args
 function Invoke-Checked {
@@ -68,14 +68,14 @@ if ($clusters -notcontains $Cluster) {
 Invoke-Checked kubectl config use-context "kind-$Cluster" | Out-Null
 
 # Simulationsschicht: vllm-sim und gpu-operator-sim (ein Image). Der Operator meldet die
-# simulierten GPUs an den Nodes an und setzt die Taints, wie GPU-Operator/Device-Plugin.
+# simulierten GPUs an den Nodes an, wie GPU-Operator/Device-Plugin.
 Invoke-Checked docker build -q -t $SimImage sim/ | Out-Null
 Import-Image $SimImage
 Invoke-Checked kubectl apply -f setup/simulation.yaml | Out-Null
 Invoke-Checked kubectl -n gpu-operator rollout restart deploy/gpu-operator-sim | Out-Null
 Invoke-Checked kubectl -n gpu-operator rollout status deploy/gpu-operator-sim --timeout=120s | Out-Null
 for ($i = 0; $i -lt 60; $i++) {
-  $alloc = kubectl get nodes -l node-role/gpu=true -o 'jsonpath={range .items[*]}{.status.allocatable.nvidia\.com/gpu}{"\n"}{end}'
+  $alloc = kubectl get nodes -l nvidia.com/gpu.present=true -o 'jsonpath={range .items[*]}{.status.allocatable.nvidia\.com/gpu}{"\n"}{end}'
   if (@($alloc | Where-Object { $_ -match '^[1-9]' }).Count -ge 2) { break }
   Start-Sleep -Seconds 1
 }
